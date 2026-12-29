@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Đảo Pha Lê</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="hud" class="box"></div>
+  <canvas id="map" class="box" width="96" height="96" aria-label="Bản đồ nhỏ"></canvas>
+  <div id="msg" class="box" role="status"></div>
+  <div id="help" class="box">WASD / mũi tên: đi · Space: chặt, đập, đánh · F: bắn cung · E: ăn quả · C: chế kiếm · N: chơi mới</div>
+  <div id="players" class="box">Người chơi<ol id="playerList"></ol><small id="playerNote"></small></div>
+  <div id="start">
+    <form id="nameForm" class="box">
+      <label for="nameInput">Tên của bạn</label>
+      <input id="nameInput" maxlength="16" autocomplete="off" required autofocus>
+      <button>Vào chơi</button>
+    </form>
+  </div>
+  <script src="data.js"></script>
+  <script src="players.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
