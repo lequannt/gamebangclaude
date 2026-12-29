@@ -1,7 +1,7 @@
 // Dán địa chỉ Firebase Realtime Database vào đây để bạn bè thấy nhau trong danh sách.
 // Ví dụ: 'https://ten-du-an-default-rtdb.asia-southeast1.firebasedatabase.app'
 // Để trống thì danh sách chỉ hiện tên của chính bạn.
-const FIREBASE_URL = '';
+const FIREBASE_URL = 'https://daophale-a256d-default-rtdb.asia-southeast1.firebasedatabase.app';
 
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
