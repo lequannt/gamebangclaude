@@ -13,3 +13,6 @@ body { overflow: hidden; background: #1d2b53; font: bold 14px "Courier New", mon
 #nameForm { position: static; display: grid; gap: 10px; padding: 20px; width: min(280px, 90vw); }
 #nameForm input, #nameForm button { font: inherit; padding: 8px; border: 3px solid #fff1e8; }
 #nameForm button { background: #ff004d; color: #fff1e8; cursor: pointer; }
+#win { position: fixed; inset: 0; z-index: 6; display: grid; place-content: center; gap: 12px; text-align: center; background: #1d2b53ee; cursor: pointer; }
+#win[hidden] { display: none; }
+#win h1 { color: #ffec27; font-size: clamp(26px, 6vw, 60px); text-shadow: 4px 4px 0 #ff004d; }
