@@ -14,11 +14,17 @@ let saved = null;
 try { saved = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
 const S = saved || newState();
 const removed = new Set(S.removed);
-let resetting = false;
-function save() {
-  if (resetting) return;
+function save() { // lưu trên máy; players.js gửi bản này lên máy chủ
+  if (!account) return; // chưa đăng nhập thì không ghi gì
   S.removed = [...removed];
-  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+  store.set(account.localKey, JSON.stringify(S));
+}
+// Nạp tiến độ của tài khoản sau khi đăng nhập
+function loadProgress(data) {
+  Object.assign(S, newState(), data);
+  removed.clear(); S.removed.forEach(k => removed.add(k));
+  mobs = []; shots = []; others = {}; myFight = null;
+  if (!canStand(S.x, S.y)) findStart();
 }
 
 // ---------- TẠO THẾ GIỚI (vô tận) ----------
@@ -189,7 +195,7 @@ addEventListener('keydown', e => {
     else say('Cần 6 gỗ và 3 đá để chế kiếm.');
   }
   if (k === 'n' && confirm('Xóa dữ liệu và tạo thế giới mới?')) {
-    resetting = true; localStorage.removeItem(KEY); location.reload();
+    loadProgress({}); save(); pushCloud();
   }
 });
 addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);

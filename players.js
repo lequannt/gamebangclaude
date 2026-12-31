@@ -7,22 +7,67 @@ const store = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 };
-const playerId = store.get('daoPhaLeId') || 'p' + Math.random().toString(36).slice(2, 10);
-store.set('daoPhaLeId', playerId);
+let playerId = '', account = null;
 let playerName = '';
 
 const $ = id => document.getElementById(id);
 $('nameInput').value = store.get('daoPhaLeTen') || '';
-$('nameForm').addEventListener('submit', e => {
+// Băm mật khẩu: máy chủ không bao giờ nhận mật khẩu gốc
+async function hash(text, salt) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(text), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(salt), iterations: 100000 }, key, 256);
+  return [...new Uint8Array(bits)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+let logging = false;
+$('nameForm').addEventListener('submit', async e => {
   e.preventDefault();
-  const name = $('nameInput').value.trim().slice(0, 16);
-  if (!name) return $('nameInput').focus();
-  playerName = name;
-  store.set('daoPhaLeTen', name);
-  $('start').hidden = true;
-  $('nameInput').blur();
-  syncPlayers();
+  const name = $('nameInput').value.trim().slice(0, 16), pass = $('passInput').value;
+  const tell = text => $('loginNote').textContent = text;
+  if (!name || pass.length < 6) return tell('Nhập tên và mật khẩu từ 6 ký tự.');
+  if (logging) return;
+  logging = true; tell('Đang đăng nhập…');
+  try {
+    const id = (await hash(name.toLowerCase(), 'ten')).slice(0, 32);
+    const secret = await hash(pass, 'daophale:' + name.toLowerCase());
+    const exists = await api(`accounts/${id}`);
+    const cloud = await api(`saves/${secret}`);
+    if (exists && !cloud) return tell('Sai mật khẩu, hoặc tên này đã có người dùng.');
+    const localKey = 'daoPhaLe_' + id;
+    const copies = [cloud && JSON.parse(cloud.data), JSON.parse(store.get(localKey) || 'null')];
+    // tài khoản mới được nhận tiến độ đang chơi dở trước đây trên máy này
+    if (!exists) copies.push(JSON.parse(store.get('daoPhaLe3') || 'null'));
+    const best = copies.filter(Boolean).sort((a, b) => b.time - a.time)[0] || {};
+    if (!cloud) {
+      await api(`saves/${secret}`, { data: JSON.stringify(best) });
+      await api(`accounts/${id}`, true);
+      try { localStorage.removeItem('daoPhaLe3'); } catch (err) {}
+    }
+    loadProgress(best);
+    account = { secret, localKey };
+    playerId = id; playerName = name;
+    store.set('daoPhaLeTen', name);
+    $('passInput').value = '';
+    $('start').hidden = true;
+    $('passInput').blur();
+    save(); syncPlayers(); report();
+  } catch (err) {
+    tell('Không đăng nhập được. Kiểm tra mạng và Rules của Firebase.');
+  } finally {
+    logging = false;
+  }
 });
+
+function pushCloud() {
+  if (!account) return;
+  save();
+  fetch(`${FIREBASE_URL}/saves/${account.secret}.json`, {
+    method: 'PUT', keepalive: true, body: JSON.stringify({ data: JSON.stringify(S) })
+  }).then(r => { if (!r.ok) throw 0; $('saveNote').textContent = 'Đã lưu ✔'; })
+    .catch(() => $('saveNote').textContent = 'Chưa lưu được lên mạng');
+}
+setInterval(pushCloud, 5000);
+addEventListener('visibilitychange', () => { if (document.hidden) pushCloud(); });
 
 let others = {}, myFight = null, offset = 0, busy = false, lastBody = '', lastPut = 0;
 const now_ = () => Date.now() + offset; // giờ máy chủ, tránh lệch đồng hồ giữa các máy
@@ -87,6 +132,7 @@ async function report() {
       S.reported = true; save();
     }
     const w = Object.values(await api('winners') || {}).sort((a, b) => a.time - b.time).slice(0, 5);
+    $('winners').hidden = !w.length; // chưa ai thắng thì ẩn cả tiêu đề
     fillList('winnerList', w.map(p => `${String(p.name).slice(0, 16)} ${clock(Number(p.time) || 0)}`));
   } catch (e) {}
 }

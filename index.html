@@ -12,13 +12,16 @@
   <canvas id="map" class="box" width="96" height="96" aria-label="Bản đồ nhỏ"></canvas>
   <div id="msg" class="box" role="status"></div>
   <div id="help" class="box">WASD / mũi tên: đi · Space: chặt, đập, đánh · F: bắn cung · E: ăn quả · G: nạp pha lê · C: chế kiếm · N: chơi mới</div>
-  <div id="players" class="box">Người chơi<ol id="playerList"></ol><small id="playerNote"></small><br>🏆 Đã phá đảo<ol id="winnerList"></ol></div>
+  <div id="players" class="box">Người chơi<ol id="playerList"></ol><small id="playerNote"></small><br><small id="saveNote"></small><div id="winners" hidden>🏆 Bảng người thắng<ol id="winnerList"></ol></div></div>
   <div id="win" hidden><h1>BẠN ĐÃ PHÁ ĐẢO!</h1><p id="winInfo"></p><small>Bấm để chơi tiếp</small></div>
   <div id="start">
     <form id="nameForm" class="box">
       <label for="nameInput">Tên của bạn</label>
       <input id="nameInput" maxlength="16" autocomplete="off" required autofocus>
+      <label for="passInput">Mật khẩu</label>
+      <input id="passInput" type="password" minlength="6" required>
       <button>Vào chơi</button>
+      <small id="loginNote">Tên mới sẽ tự tạo tài khoản.</small>
     </form>
   </div>
   <script src="data.js"></script>
