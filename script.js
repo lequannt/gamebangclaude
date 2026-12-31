@@ -3,11 +3,11 @@ const mapCtx = document.getElementById('map').getContext('2d');
 const hud = document.getElementById('hud'), msg = document.getElementById('msg');
 const T = 16;              // kích thước 1 ô (pixel)
 const SCALE = 3;           // độ phóng to
-const KEY = 'daoPhaLe2';
+const KEY = 'daoPhaLe3';
 
 // ---------- LƯU / TẢI ----------
 function newState() {
-  return { seed: Math.floor(Math.random() * 1e6), x: 0, y: 0, hp: 10,
+  return { seed: 2027, /* chung cho mọi người */ x: 0, y: 0, hp: 10,
            wood: 0, stone: 0, berry: 2, dead: {}, awake: {}, kills: {}, items: {}, sword: false, time: 0, removed: [] };
 }
 let saved = null;
@@ -35,7 +35,8 @@ function noise(x, y, size, s) {
   return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
 }
 const crystals = () => Object.keys(S.dead).length;
-const arena = (x, y) => BOSSES.find(b => Math.hypot(x - b.x, y - b.y) < 8);
+const center = (x, y) => Math.hypot(x, y) < 5;
+const arena = (x, y) => center(x, y) ? { ground: 'rock' } : BOSSES.find(b => Math.hypot(x - b.x, y - b.y) < 8);
 // Mỗi hướng là một vùng đất riêng
 function region(x, y) {
   if (Math.hypot(x, y) < 25) return null;
@@ -72,7 +73,7 @@ const blocked = (px, py) => {
   const x = Math.floor(px / T), y = Math.floor(py / T), o = object(x, y);
   return ground(x, y) === 'water' || (o && o !== 'crystal');
 };
-const canStand = (px, py) => [[-5, 0], [5, 0], [-5, 6], [5, 6]].every(([a, b]) => !blocked(px + a, py + b));
+const canStand = (px, py) => Math.hypot(px - 8, py - 8) > 15 && [[-5, 0], [5, 0], [-5, 6], [5, 6]].every(([a, b]) => !blocked(px + a, py + b));
 
 // ---------- VẼ PIXEL ----------
 const COLORS = { water: ['#29adff', '#73c8ff'], sand: ['#ffd9a0', '#e8b878'], grass: ['#3fb950', '#2e9e45'],
@@ -84,20 +85,30 @@ function drawTile(x, y, sx, sy, now) {
   const shift = g === 'water' ? Math.floor(now / 500) : 0;
   for (let i = 0; i < 3; i++)
     rect(sx + (Math.floor(rand(x, y, i + 20) * 13) + shift) % 13, sy + rand(x, y, i + 30) * 14, g === 'water' ? 3 : 2, 1, detail);
+  const r = rand(x, y, 50), px = sx + 3 + Math.floor(rand(x, y, 51) * 9), py = sy + 4 + Math.floor(rand(x, y, 52) * 8);
+  if (g === 'grass' && r < 0.12) { rect(px, py, 1, 4, '#1f7a4d'); rect(px - 1, py - 2, 3, 3, r < 0.04 ? '#ff77a8' : r < 0.08 ? '#ffec27' : '#fff1e8'); }
+  else if ((g === 'grass' || g === 'forest') && r < 0.4) { rect(px, py, 1, 3, '#5fd36a'); rect(px + 2, py + 1, 1, 2, '#5fd36a'); }
+  if ((g === 'sand' || g === 'rock') && r < 0.1) { rect(px, py, 3, 2, '#7a6f68'); rect(px, py, 2, 1, '#e0d6cc'); }
+  if (g === 'snow' && r < 0.15) rect(px, py, 1, 1, '#fff');
+  if (g === 'water' && ground(x, y - 1) !== 'water') rect(sx, sy, T, 2, '#fff1e8');
 }
-function drawObject(o, x, y) {
+function drawObject(o, x, y, g) {
+  rect(x + 2, y + 13, 13, 3, '#0004');
+  if (o === 'bush' && g === 'sand') { rect(x + 6, y - 1, 4, 16, '#168a4a'); rect(x + 2, y + 4, 3, 6, '#168a4a'); rect(x + 11, y + 2, 3, 6, '#168a4a'); rect(x + 7, y - 3, 2, 2, '#ff004d'); rect(x + 7, y + 2, 1, 10, '#5fd36a'); return; }
+  if (o === 'tree' && g === 'snow') { rect(x + 6, y + 10, 4, 6, '#5a3520'); [[1, 7, 14], [3, 2, 10], [5, -3, 6]].forEach(([a, b, w]) => { rect(x + a, y + b, w, 5, '#1d5c4a'); rect(x + a, y + b, w, 1, '#fff'); }); return; }
   if (o === 'tree') { rect(x + 6, y + 9, 4, 7, '#7e4a2b'); rect(x + 1, y + 1, 14, 9, '#0f5c36'); rect(x + 3, y - 4, 10, 6, '#168a4a'); rect(x + 4, y - 2, 3, 2, '#5fd36a'); }
   if (o === 'stone') { rect(x + 2, y + 6, 12, 8, '#5f6375'); rect(x + 4, y + 4, 8, 3, '#9a9fb0'); rect(x + 4, y + 7, 3, 2, '#c2c3c7'); }
   if (o === 'bush') { rect(x + 2, y + 5, 12, 9, '#168a4a'); [[4, 7], [10, 8], [7, 11]].forEach(p => rect(x + p[0], y + p[1], 2, 2, '#ff004d')); }
   if (o === 'crystal') { rect(x + 6, y + 2, 4, 12, '#ff77a8'); rect(x + 4, y + 5, 8, 6, '#ff77a8'); rect(x + 7, y + 4, 2, 5, '#fff1e8'); }
 }
-function drawPlayer(x, y, step) {
+function drawPlayer(x, y, step, look = { face, swing, sword: S.sword, color: '#ff004d' }) {
+  const { face, swing, sword, color } = look;
   rect(x - 6, y + 6, 12, 2, '#0005');
   rect(x - 4, y + 3, 3, 4 - step, '#1d2b53'); rect(x + 1, y + 3, 3, 3 + step, '#1d2b53');
-  rect(x - 5, y - 3, 10, 7, '#ff004d');
+  rect(x - 5, y - 3, 10, 7, color); rect(x - 5, y + 1, 10, 1, '#ffec27'); rect(x - 7, y - 2, 2, 5, '#ffccaa'); rect(x + 5, y - 2, 2, 5, '#ffccaa');
   rect(x - 4, y - 10, 8, 7, '#ffccaa'); rect(x - 5, y - 12, 10, 4, '#7e2553');
   if (face.y >= 0) { rect(x - 3 + face.x * 2, y - 7, 2, 2, '#000'); rect(x + 1 + face.x * 2, y - 7, 2, 2, '#000'); }
-  if (S.sword) rect(x + 6, y - 8, 2, 11, '#c2c3c7');
+  if (sword) rect(x + 6, y - 8, 2, 11, '#c2c3c7');
   if (swing > 0) rect(x + face.x * 12 - 4, y + face.y * 12 - 4, 8, 8, '#fff9');
 }
 
@@ -112,22 +123,33 @@ function findStart() {
   }
 }
 if (!saved) findStart();
-const night = () => (1 - Math.cos(S.time / 120 * Math.PI * 2)) / 2; // 1 ngày = 120 giây
+const night = () => (1 - Math.cos(Date.now() / 1000 / 120 * Math.PI * 2)) / 2; // 1 ngày = 120 giây
 
 function damage() { return 1 + (S.sword ? 2 : 0) + (S.items.axe ? 2 : 0); }
 let shots = [];
 function hit(m, d) {
   if (m.hp <= 0) return;
+  if (m.boss) { m.dealt = (m.dealt || 0) + d; myFight = { id: m.boss.id, dmg: m.dealt, at: now_() }; settle(m); return; }
   m.hp -= d;
   if (m.hp > 0) return;
-  if (m.boss) {
-    S.dead[m.boss.id] = true; S.items[m.boss.reward] = true; S.hp = 10; shots = [];
-    say(m.boss.id === 'dark' ? '🏆 Bạn đã phá đảo!' : `Hạ ${m.boss.name}! +1 pha lê. Nhận: ${m.boss.loot}`, 7);
-    save();
-  } else {
+  {
     S.kills[m.type] = (S.kills[m.type] || 0) + 1;
-    if (Math.random() < 0.5) { S.berry++; say('Quái rơi 1 quả.'); }
+    if (Math.random() < 0.25) { S.berry++; say('Quái rơi 1 quả.'); }
   }
+}
+// Sát thương của đồng đội đang đánh cùng boss cũng được tính
+function settle(m) {
+  m.hp = m.boss.hp - (m.dealt || 0) - teamDamage(m.boss.id);
+  if (m.hp > 0 || S.dead[m.boss.id]) return;
+  S.dead[m.boss.id] = true; S.items[m.boss.reward] = true; S.hp = 10; shots = [];
+  say(crystals() === 5 ? 'Đủ 5 pha lê! Về cột đá giữa đảo và nhấn G.' : `Hạ ${m.boss.name}! +1 pha lê. Nhận: ${m.boss.loot}`, 8);
+  save();
+}
+function offer() {
+  if (S.won) return say('Bạn đã phá đảo rồi!');
+  if (Math.hypot(S.x - 8, S.y - 8) > 40) return say('Hãy đứng sát cột đá ở giữa đảo.');
+  if (crystals() < 5) return say(`Cột đá cần 5 pha lê (${crystals()}/5).`);
+  S.won = Math.round(S.time); save(); showWin();
 }
 function attack() {
   if (swing > 0) return;
@@ -156,8 +178,9 @@ addEventListener('keydown', e => {
   if (e.repeat) return;
   if (k === ' ') attack();
   if (k === 'f') shoot();
+  if (k === 'g') offer();
   if (k === 'e') {
-    if (S.berry > 0 && S.hp < 10) { S.berry--; S.hp = Math.min(10, S.hp + 3); say('Hồi 3 máu.'); }
+    if (S.berry > 0 && S.hp < 10) { S.berry--; S.hp = Math.min(10, S.hp + 2); say('Hồi 2 máu.'); }
     else say(S.berry ? 'Máu đang đầy.' : 'Hết quả. Hãy đập bụi cây.');
   }
   if (k === 'c') {
@@ -221,8 +244,8 @@ function update(dt) {
   }
   checkBosses();
   const tx = Math.floor(S.x / T), ty = Math.floor(S.y / T);
-  if (spawnTimer <= 0 && !arena(tx, ty) && mobs.length < 3 + night() * 6) {
-    spawnTimer = 2;
+  if (spawnTimer <= 0 && !arena(tx, ty) && mobs.length < 6 + night() * 8) {
+    spawnTimer = 1.2;
     const a = Math.random() * Math.PI * 2, r = region(tx, ty);
     const local = { snow: 'wolf', forest: 'spider', sand: 'scorpion', rock: 'golemling' }[r];
     spawn(local && Math.random() < 0.75 ? local : 'slime', S.x + Math.cos(a) * 150, S.y + Math.sin(a) * 150);
@@ -232,8 +255,9 @@ function update(dt) {
     let speed = info.speed;
     if (m.boss) {
       m.t -= dt; m.dash -= dt;
-      if (m.t <= 0) { m.t = 2.5; bossSkill(m); }
-      if (m.dash > 0) speed = 110;
+      if (m.t <= 0) { m.t = m.hp < m.boss.hp / 2 ? 1.1 : 2; bossSkill(m); }
+      if (m.dash > 0) speed = 135;
+      settle(m);
     }
     if (d < (m.boss ? 200 : 120)) move(m, (S.x - m.x) / d * speed * dt, (S.y - m.y) / d * speed * dt);
     if (d < (m.boss ? 18 : 10)) wound(info.dmg);
@@ -260,7 +284,7 @@ function draw(now) {
     for (let x = Math.floor(cx / T); x <= (cx + W) / T; x++) {
       drawTile(x, y, x * T - cx, y * T - cy, now);
       const o = object(x, y);
-      if (o) list.push({ y: y * T + 8, f: () => drawObject(o, x * T - cx, y * T - cy) });
+      if (o) list.push({ y: y * T + 8, f: () => drawObject(o, x * T - cx, y * T - cy, ground(x, y)) });
     }
   const walking = keys.w || keys.a || keys.s || keys.d || keys.arrowup || keys.arrowdown || keys.arrowleft || keys.arrowright;
   if (hurt <= 0 || Math.floor(now / 100) % 2)
@@ -270,12 +294,35 @@ function draw(now) {
     const c = (m.boss || MOBS[m.type]).color;
     rect(x - 6 * k, y - 3 * k + b, 12 * k, 9 * k - b, c); rect(x - 4 * k, y - 5 * k + b, 8 * k, 2 * k, c);
     rect(x - 3 * k, y - k, 2 * k, 2 * k, '#ff004d'); rect(x + k, y - k, 2 * k, 2 * k, '#ff004d');
+    rect(x - 4 * k, y + 4 * k, 8 * k, k, '#0005');
+    if (m.type === 'wolf') { rect(x - 5, y - 8, 3, 4, c); rect(x + 2, y - 8, 3, 4, c); rect(x - 2, y + 2, 4, 2, '#333'); }
+    if (m.type === 'spider') for (let i = 0; i < 3; i++) { rect(x - 10, y - 2 + i * 3 + b, 4, 1, c); rect(x + 6, y - 2 + i * 3 - b, 4, 1, c); }
+    if (m.type === 'scorpion') { rect(x + 5, y - 9, 2, 7, c); rect(x + 2, y - 10, 4, 2, '#ffec27'); rect(x - 10, y, 4, 4, c); }
+    if (m.type === 'golemling') { rect(x - 8, y - 1, 3, 7, c); rect(x + 5, y - 1, 3, 7, c); }
+    if (m.boss) { rect(x - 24, y - 4 + b * 2, 7, 14, c); rect(x + 17, y - 4 + b * 2, 7, 14, c); rect(x - 7, y + 6, 14, 3, '#000'); for (let i = -6; i < 6; i += 4) rect(x + i, y + 6, 2, 2, '#fff'); }
     if (m.boss) {
       rect(x - 14, y - 16 * k / 2 - 2, 4, 7, '#ff77a8'); // sừng pha lê
       rect(x + 10, y - 26, 4, 7, '#ff77a8');
       rect(x - 20, y - 34, 40, 4, '#000'); rect(x - 20, y - 34, Math.ceil(40 * m.hp / m.boss.hp), 4, '#ff004d');
     }
   } });
+  const lit = S.won ? 5 : 0;
+  list.push({ y: 8, f: () => {
+    const x = 8 - cx, y = 8 - cy;
+    rect(x - 18, y + 6, 36, 8, '#4a4e60'); rect(x - 14, y + 2, 28, 6, '#6f7385');
+    rect(x - 8, y - 38, 16, 42, '#9a9fb0'); rect(x + 3, y - 38, 5, 42, '#6f7385'); rect(x - 11, y - 43, 22, 6, '#c2c3c7');
+    for (let i = 0; i < 5; i++) rect(x - 2, y - 33 + i * 7, 4, 5, i < lit ? '#ff77a8' : '#1d2b53');
+    if (lit) rect(x - 3, y - 200, 6, 157, `rgba(255,119,168,${0.4 + 0.3 * Math.sin(now / 200)})`);
+  } });
+  for (const o of Object.values(others)) {
+    o.vx += (o.x - o.vx) * 0.25; o.vy += (o.y - o.vy) * 0.25;
+    list.push({ y: o.vy, f: () => {
+      const x = o.vx - cx, y = o.vy - cy;
+      drawPlayer(x, y, Math.hypot(o.x - o.vx, o.y - o.vy) > 1 ? Math.floor(now / 150) % 2 : 0,
+        { face: { x: o.fx, y: o.fy }, swing: o.sw, sword: o.sword, color: '#29adff' });
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 7px monospace'; ctx.textAlign = 'center'; ctx.fillText(o.name, x, y - 15);
+    } });
+  }
   list.sort((a, b) => a.y - b.y).forEach(i => i.f());
   rect(0, 0, W, H, `rgba(20, 20, 70, ${night() * 0.6})`);
   for (const p of shots) rect(p.x - cx - 2, p.y - cy - 2, 4, 4, p.mine ? '#ffec27' : p.color);
@@ -298,12 +345,16 @@ function drawMap() {
     mapCtx.fillStyle = '#000'; mapCtx.fillRect(clamp(b.x - tx + 48) - 3, clamp(b.y - ty + 48) - 3, 7, 7);
     mapCtx.fillStyle = b.color; mapCtx.fillRect(clamp(b.x - tx + 48) - 2, clamp(b.y - ty + 48) - 2, 5, 5);
   }
+  mapCtx.fillStyle = '#fff'; mapCtx.fillRect(Math.max(2, Math.min(92, 48 - tx)), Math.max(2, Math.min(92, 48 - ty)), 3, 6);
+  mapCtx.fillStyle = '#29adff';
+  for (const o of Object.values(others)) mapCtx.fillRect(o.x / T - tx + 47, o.y / T - ty + 47, 3, 3);
   mapCtx.fillStyle = '#ff004d';
   mapCtx.fillRect(46, 46, 4, 4);
 }
 
 // Boss gần nhất; Rồng chỉ được chỉ đường khi đã đủ 4 pha lê
 function target() {
+  if (crystals() === 5) return S.won ? null : { x: 0, y: 0 };
   return BOSSES.filter(b => !S.dead[b.id] && (b.id !== 'dark' || crystals() >= 4))
     .sort((a, b) => Math.hypot(a.x * T - S.x, a.y * T - S.y) - Math.hypot(b.x * T - S.x, b.y * T - S.y))[0];
 }
